@@ -171,12 +171,12 @@ fn replace_home_placeholder(runner: &Runner, root: &Path, home: &Path) -> Result
                 .file_type()
                 .with_context(|| format!("cannot stat {}", path.display()))?;
             if file_type.is_dir() {
-                if !matches!(entry.file_name().as_bytes(), b".git" | b"target") {
+                if !matches!(entry.file_name().as_bytes(), b".git" | b"rust") {
                     pending.push(path);
                 }
                 continue;
             }
-            if !file_type.is_file() {
+            if !file_type.is_file() || entry.file_name().as_bytes().ends_with(b".md") {
                 continue;
             }
             let contents = fs::read(&path).with_context(|| format!("cannot read {}", path.display()))?;
