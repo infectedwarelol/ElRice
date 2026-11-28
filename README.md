@@ -68,7 +68,7 @@ Installing, reverting and starting the session are all done by one small Rust bi
 
 Add `--dry-run` to any of them, or to `install.sh` or `revert.sh`. It prints every command and file change without running anything. It still runs the read-only lookups (installed packages, Shell version, extension versions) so the plan it prints is exact.
 
-Session start runs on every login. It used to start `sh` and several helper programs. Now it starts nothing until it hands over to `gnome-session`, and takes about a third of the time.
+Session start runs on every login. It used to start `sh` and several helper programs. Now it starts nothing until it hands over to `gnome-session`, and is about 14 times faster (see Performance).
 
 The login session runs `rust/target/release/elrice`, so keep that file in place. If you run `cargo clean`, rebuild before logging in:
 
@@ -96,6 +96,21 @@ GNOME on Wayland only reloads extension code in a new session. Log out and back 
 - The top bar and dock use a static blur, computed once instead of every frame.
 - The StandBy clock ticks exactly on each second and skips redrawing while it is off screen.
 - If an app still feels heavy, add its window class to the Blur my Shell applications blacklist so it renders without glass.
+
+### Shell vs Rust
+
+`bench.sh` times the shell scripts from before the rewrite (`c52f0bb`) against `elrice`, in a throwaway home folder with `sudo`, `systemctl` and `gnome-session` stubbed out. It never touches your real system. Each run starts from a fresh state, 300 runs per task after 20 warmup runs. Measured on an i5-6500:
+
+| Task | Shell median | Rust median | Faster |
+| --- | --- | --- | --- |
+| Session start (every login) | 48.33 ms | 3.35 ms | 14.4x |
+| Revert | 31.26 ms | 9.15 ms | 3.4x |
+
+Install is not in the table: the old script has no dry run, and almost all of its time is spent in pacman, yay and downloads anyway.
+
+```bash
+~/ELRICE/bench.sh
+```
 
 ## Uninstall
 
