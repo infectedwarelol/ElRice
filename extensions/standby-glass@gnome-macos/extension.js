@@ -210,10 +210,8 @@ export default class StandbyGlassExtension extends Extension {
                 this._raiseAboveWallpaper();
         });
 
-        this._clockTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 1, () => {
-            this._clockArea.queue_repaint();
-            return GLib.SOURCE_CONTINUE;
-        });
+        this._clockTimeoutId = 0;
+        this._scheduleClockTick();
         this._weatherTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, WEATHER_REFRESH_SECONDS, () => {
             this._refreshWeather();
             return GLib.SOURCE_CONTINUE;
@@ -263,7 +261,9 @@ export default class StandbyGlassExtension extends Extension {
         this._cancellable.cancel();
         this._session.abort();
 
-        GLib.source_remove(this._clockTimeoutId);
+        if (this._clockTimeoutId)
+            GLib.source_remove(this._clockTimeoutId);
+        this._clockTimeoutId = 0;
         GLib.source_remove(this._weatherTimeoutId);
         Main.layoutManager.disconnect(this._monitorsChangedId);
         this._backgroundSettings.disconnect(this._backgroundChangedId);
@@ -367,6 +367,16 @@ export default class StandbyGlassExtension extends Extension {
         }
 
         this._reposition();
+    }
+
+    _scheduleClockTick() {
+        const millisecondsIntoSecond = Math.floor(GLib.get_real_time() / 1000) % 1000;
+        this._clockTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000 - millisecondsIntoSecond, () => {
+            this._clockTimeoutId = 0;
+            this._clockArea.queue_repaint();
+            this._scheduleClockTick();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _raiseAboveWallpaper() {
