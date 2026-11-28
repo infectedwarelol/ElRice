@@ -15,8 +15,8 @@ ElRice is a liquid glass GNOME rice for Arch Linux that borrows the look of macO
 Clone the repo into the path the rice expects, then run the installer as your normal user. It asks for sudo when it needs it.
 
 ```bash
-git clone https://github.com/infectedwarelol/ElRice ~/rices/gnome-macos
-~/rices/gnome-macos/install.sh
+git clone https://github.com/infectedwarelol/ElRice ~/ELRICE
+~/ELRICE/install.sh
 ```
 
 The installer pulls in GNOME, the WhiteSur GTK, icon and cursor themes, Ghostty and the Inter font, then fetches the extensions that match your GNOME Shell version from extensions.gnome.org. At the end it asks whether to install the glass login theme for SDDM.
@@ -61,7 +61,7 @@ The top bar and dock use a static blur, which is blurred once instead of every f
 ## Uninstall
 
 ```bash
-~/rices/gnome-macos/revert.sh
+~/ELRICE/revert.sh
 ```
 
 It removes the session entry, the rice settings and config folder, the extensions it installed and the SDDM theme, then prints the packages it added so you can remove them yourself.
