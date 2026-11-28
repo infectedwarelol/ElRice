@@ -21,6 +21,8 @@ git clone https://github.com/infectedwarelol/ElRice ~/ELRICE
 
 The installer pulls in GNOME, the WhiteSur GTK, icon and cursor themes, Ghostty and the Inter font, then fetches the extensions that match your GNOME Shell version from extensions.gnome.org. At the end it asks whether to install the glass login theme for SDDM.
 
+The install and session logic is a small Rust binary, `elrice`. `install.sh` installs `rustup` if `cargo` is missing, builds it into `rust/target/release/` and runs it. The login session starts that binary, so keep `rust/target/release/elrice` in place. Add `--dry-run` to `install.sh` or `revert.sh` to print every command without running it.
+
 You need Arch or a derivative with `yay`, and SDDM as your display manager. GDM is not used. It was built and tested on GNOME 51.
 
 ## Use
