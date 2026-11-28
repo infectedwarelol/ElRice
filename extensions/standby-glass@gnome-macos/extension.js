@@ -212,6 +212,7 @@ export default class StandbyGlassExtension extends Extension {
 
         this._clockTimeoutId = 0;
         this._scheduleClockTick();
+        this._clockMappedId = this._clockArea.connect('notify::mapped', () => this._clockArea.mapped && this._clockArea.queue_repaint());
         this._weatherTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, WEATHER_REFRESH_SECONDS, () => {
             this._refreshWeather();
             return GLib.SOURCE_CONTINUE;
@@ -264,6 +265,7 @@ export default class StandbyGlassExtension extends Extension {
         if (this._clockTimeoutId)
             GLib.source_remove(this._clockTimeoutId);
         this._clockTimeoutId = 0;
+        this._clockArea.disconnect(this._clockMappedId);
         GLib.source_remove(this._weatherTimeoutId);
         Main.layoutManager.disconnect(this._monitorsChangedId);
         this._backgroundSettings.disconnect(this._backgroundChangedId);
@@ -373,7 +375,8 @@ export default class StandbyGlassExtension extends Extension {
         const millisecondsIntoSecond = Math.floor(GLib.get_real_time() / 1000) % 1000;
         this._clockTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000 - millisecondsIntoSecond, () => {
             this._clockTimeoutId = 0;
-            this._clockArea.queue_repaint();
+            if (this._clockArea.mapped)
+                this._clockArea.queue_repaint();
             this._scheduleClockTick();
             return GLib.SOURCE_REMOVE;
         });
