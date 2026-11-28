@@ -1,4 +1,4 @@
-# ElRice - Rust soon!
+# ElRice
 
 Created by [@infectedwarelol](https://github.com/infectedwarelol).
 
