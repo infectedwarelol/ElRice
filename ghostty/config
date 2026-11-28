@@ -14,5 +14,5 @@ window-theme = dark
 gtk-titlebar = true
 confirm-close-surface = false
 shell-integration = fish
-command = /usr/bin/fish -C "command fastfetch -c $HOME/rices/gnome-macos/fastfetch/config.jsonc"
+command = /usr/bin/fish -C "command fastfetch -c $HOME/ELRICE/fastfetch/config.jsonc"
 background-opacity-cells = true
