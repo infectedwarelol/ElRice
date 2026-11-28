@@ -15,7 +15,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {DesktopWidgets, FocusedAppLabel} from './widgets.js';
 import {MediaGlassGuard} from './media.js';
 
-const CONFIG_PATH = GLib.build_filenamev([GLib.get_home_dir(), 'rices', 'gnome-macos', 'standby.json']);
+const CONFIG_PATH = GLib.build_filenamev([GLib.get_home_dir(), 'ELRICE', 'standby.json']);
 const CACHE_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'standby-glass']);
 const CLOCK_SIZE = 170;
 const WEATHER_REFRESH_SECONDS = 900;
