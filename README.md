@@ -2,13 +2,13 @@
 
 Created by [@infectedwarelol](https://github.com/infectedwarelol).
 
-![The ElRice desktop with the StandBy clock, weather and widgets](screenshots/desktop.png)
+![The ElRice desktop with the StandBy clock, weather and widgets](screenshots/elrice-desktop.png)
 
 ElRice is a liquid glass GNOME rice for Arch Linux. It takes its look from macOS and iPadOS without trying to clone them. The top bar, dock, Quick Settings, menus and apps sit on frosted glass over a purple wallpaper. A StandBy-style clock and a few widgets live on the bare desktop. It runs as its own GNOME session with its own settings, so any desktop you already have stays untouched.
 
 | Terminal | Quick Settings | Overview |
 | --- | --- | --- |
-| ![Ghostty on glass with fastfetch](screenshots/terminal.png) | ![Quick Settings on glass](screenshots/quick-settings.png) | ![Overview with a blurred wallpaper](screenshots/overview.png) |
+| ![Ghostty on glass with fastfetch](screenshots/elrice-terminal.png) | ![Quick Settings on glass](screenshots/elrice-quick-settings.png) | ![Overview with a blurred wallpaper](screenshots/elrice-overview.png) |
 
 ## Install
 
