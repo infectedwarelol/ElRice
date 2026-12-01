@@ -1,15 +1,22 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const PENDING_FILE = '/var/lib/elrice/notifications.json';
+const PENDING_DIRECTORY = '/var/lib/elrice';
+const PENDING_FILE = `${PENDING_DIRECTORY}/notifications.json`;
+const ICON_DIRECTORY = `${PENDING_DIRECTORY}/icons`;
+const ICON_SIZE = 64;
 const WRITE_DELAY_MS = 500;
 const MAX_ENTRIES = 50;
 
 export class PendingNotificationStore {
     constructor() {
         this._file = Gio.File.new_for_path(PENDING_FILE);
+        this._iconTheme = new St.IconTheme();
+        this._exportedIcons = new Map();
+        GLib.mkdir_with_parents(ICON_DIRECTORY, 0o755);
         this._sourceSignals = new Map();
         this._writeTimeoutId = 0;
         this._cancellable = new Gio.Cancellable();
@@ -58,11 +65,52 @@ export class PendingNotificationStore {
             const application = source.title || 'Notification';
             for (const notification of source.notifications ?? []) {
                 const time = notification.datetime?.to_unix() ?? Math.floor(Date.now() / 1000);
-                entries.push({app: application, time});
+                const icon = this._exportIcon(notification.gicon) ?? this._exportIcon(source.icon);
+                entries.push(icon ? {app: application, time, icon} : {app: application, time});
             }
         }
         entries.sort((first, second) => second.time - first.time);
         return entries.slice(0, MAX_ENTRIES);
+    }
+
+    _resolveIconPath(gicon) {
+        if (gicon instanceof Gio.FileIcon)
+            return gicon.get_file().get_path();
+        try {
+            return this._iconTheme.lookup_by_gicon(gicon, ICON_SIZE, 0)?.get_filename() ?? null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    _exportIcon(gicon) {
+        if (!gicon)
+            return null;
+        const key = gicon.to_string();
+        if (!key)
+            return null;
+        if (this._exportedIcons.has(key))
+            return this._exportedIcons.get(key);
+        const path = this._resolveIconPath(gicon);
+        if (!path) {
+            this._exportedIcons.set(key, null);
+            return null;
+        }
+        const extension = path.toLowerCase().endsWith('.svg') ? 'svg' : 'png';
+        const name = `${GLib.compute_checksum_for_string(GLib.ChecksumType.SHA1, key, -1)}.${extension}`;
+        this._exportedIcons.set(key, name);
+        Gio.File.new_for_path(path).copy_async(
+            Gio.File.new_for_path(`${ICON_DIRECTORY}/${name}`), Gio.FileCopyFlags.OVERWRITE,
+            GLib.PRIORITY_DEFAULT_IDLE, this._cancellable, null,
+            (file, result) => {
+                try {
+                    file.copy_finish(result);
+                } catch (error) {
+                    if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.warn(`standby-glass: cannot export notification icon: ${error.message}`);
+                }
+            });
+        return name;
     }
 
     _write() {

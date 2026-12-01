@@ -14,6 +14,7 @@ Rectangle {
     readonly property color cardFill: Qt.rgba(0.09, 0.11, 0.44, 0.86)
     readonly property color cardBorder: Qt.rgba(0.70, 0.74, 1, 0.22)
     readonly property string pendingFile: "file:///var/lib/elrice/notifications.json"
+    readonly property string iconDirectory: "file:///var/lib/elrice/icons/"
     property var pendingNotifications: []
     property bool notificationsExpanded: false
 
@@ -165,6 +166,7 @@ Rectangle {
     component NotificationCard: Rectangle {
         property string application: ""
         property string timeText: ""
+        property string iconName: ""
         width: 420
         height: 72
         radius: 22
@@ -180,12 +182,24 @@ Rectangle {
             width: 44
             height: 44
             radius: 11
-            color: root.glassFill
-            border.width: 1
+            color: appIcon.status === Image.Ready ? "transparent" : root.glassFill
+            border.width: appIcon.status === Image.Ready ? 0 : 1
             border.color: root.cardBorder
+
+            Image {
+                id: appIcon
+                anchors.fill: parent
+                source: parent.parent.iconName.length > 0 ? root.iconDirectory + parent.parent.iconName : ""
+                sourceSize.width: 88
+                sourceSize.height: 88
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
 
             Text {
                 anchors.centerIn: parent
+                visible: appIcon.status !== Image.Ready
                 text: parent.parent.application.length > 0 ? parent.parent.application.charAt(0).toUpperCase() : "?"
                 color: "white"
                 font.family: root.textFont
@@ -292,6 +306,7 @@ Rectangle {
             NotificationCard {
                 application: root.pendingNotifications.length > 0 ? root.pendingNotifications[0].app : ""
                 timeText: root.pendingNotifications.length > 0 ? root.relativeTime(root.pendingNotifications[0].time) : ""
+                iconName: root.pendingNotifications.length > 0 && typeof root.pendingNotifications[0].icon === "string" ? root.pendingNotifications[0].icon : ""
             }
 
             MouseArea {
@@ -312,6 +327,7 @@ Rectangle {
                 required property var modelData
                 application: modelData.app
                 timeText: root.relativeTime(modelData.time)
+                iconName: typeof modelData.icon === "string" ? modelData.icon : ""
 
                 MouseArea {
                     anchors.fill: parent
