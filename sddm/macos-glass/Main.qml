@@ -11,7 +11,7 @@ Rectangle {
     readonly property string textFont: "Inter"
     readonly property color glassFill: Qt.rgba(0.42, 0.47, 0.95, 0.22)
     readonly property color glassHover: Qt.rgba(0.52, 0.57, 1, 0.34)
-    readonly property color cardFill: Qt.rgba(0.09, 0.11, 0.44, 0.86)
+    readonly property color cardFill: Qt.rgba(0.10, 0.12, 0.45, 1)
     readonly property color cardBorder: Qt.rgba(0.70, 0.74, 1, 0.22)
     readonly property string pendingFile: "file:///var/lib/elrice/notifications.json"
     readonly property string iconDirectory: "file:///var/lib/elrice/icons/"
@@ -282,10 +282,9 @@ Rectangle {
                 width: parent.width - 64
                 height: 54
                 radius: 18
-                color: root.cardFill
+                color: Qt.rgba(0.08, 0.10, 0.38, 1)
                 border.width: 1
                 border.color: root.cardBorder
-                opacity: 0.6
             }
 
             Rectangle {
@@ -301,13 +300,13 @@ Rectangle {
 
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 10
-                    spacing: 8
+                    anchors.verticalCenter: parent.bottom
+                    anchors.verticalCenterOffset: -(parent.y + parent.height - 72) / 2
+                    spacing: 10
 
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: -6
+                        spacing: 6
 
                         Repeater {
                             model: root.pendingNotifications.length > 1 ? root.remainingApps().slice(0, root.summaryAppLimit) : []
@@ -347,7 +346,8 @@ Rectangle {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, 300)
+                        width: Math.min(implicitWidth, 290)
+                        verticalAlignment: Text.AlignVCenter
                         elide: Text.ElideRight
                         text: root.pendingNotifications.length > 1 ? root.remainingSummary() : ""
                         color: "white"
