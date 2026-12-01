@@ -6,11 +6,56 @@ Rectangle {
     id: root
     width: 1920
     height: 1080
-    color: "#1c1c1e"
+    color: "#14127a"
 
     readonly property string textFont: "Inter"
-    readonly property color glassFill: Qt.rgba(1, 1, 1, 0.20)
-    readonly property color glassHover: Qt.rgba(1, 1, 1, 0.30)
+    readonly property color glassFill: Qt.rgba(0.42, 0.47, 0.95, 0.22)
+    readonly property color glassHover: Qt.rgba(0.52, 0.57, 1, 0.34)
+    readonly property color cardFill: Qt.rgba(0.09, 0.11, 0.44, 0.86)
+    readonly property color cardBorder: Qt.rgba(0.70, 0.74, 1, 0.22)
+    readonly property string pendingFile: "file:///var/lib/elrice/notifications.json"
+    property var pendingNotifications: []
+    property bool notificationsExpanded: false
+
+    function loadPendingNotifications() {
+        const request = new XMLHttpRequest()
+        request.onreadystatechange = function() {
+            if (request.readyState !== XMLHttpRequest.DONE || request.responseText.length === 0)
+                return
+            try {
+                const parsed = JSON.parse(request.responseText)
+                if (Array.isArray(parsed))
+                    root.pendingNotifications = parsed.filter(entry => entry && typeof entry.app === "string")
+            } catch (error) {
+                root.pendingNotifications = []
+            }
+        }
+        request.open("GET", pendingFile)
+        request.send()
+    }
+
+    function relativeTime(seconds) {
+        const elapsed = Math.max(0, Math.floor(Date.now() / 1000) - seconds)
+        if (elapsed < 60)
+            return "now"
+        if (elapsed < 3600)
+            return Math.floor(elapsed / 60) + "m ago"
+        if (elapsed < 86400)
+            return Math.floor(elapsed / 3600) + "h ago"
+        return Math.floor(elapsed / 86400) + "d ago"
+    }
+
+    function remainingSummary() {
+        const rest = pendingNotifications.slice(1)
+        const names = []
+        for (const entry of rest) {
+            if (names.indexOf(entry.app) < 0)
+                names.push(entry.app)
+        }
+        return "+" + rest.length + " from " + names.join(", ")
+    }
+
+    Component.onCompleted: loadPendingNotifications()
     property string fallbackUserName: ""
     readonly property string userName: userModel.lastUser !== "" ? userModel.lastUser : fallbackUserName
     property var sessionNames: []
@@ -70,13 +115,13 @@ Rectangle {
         blurEnabled: true
         blurMax: 64
         blur: 1.0
-        brightness: 0.05
-        saturation: -0.1
+        brightness: -0.05
+        saturation: 0.1
     }
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(1, 1, 1, 0.08)
+        color: Qt.rgba(0.05, 0.06, 0.35, 0.22)
     }
 
     Timer {
@@ -92,6 +137,7 @@ Rectangle {
     }
 
     Column {
+        id: clockColumn
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: root.height * 0.08
@@ -113,6 +159,166 @@ Rectangle {
             font.family: root.textFont
             font.pixelSize: 120
             font.weight: Font.Bold
+        }
+    }
+
+    component NotificationCard: Rectangle {
+        property string application: ""
+        property string timeText: ""
+        width: 420
+        height: 72
+        radius: 22
+        color: root.cardFill
+        border.width: 1
+        border.color: root.cardBorder
+
+        Rectangle {
+            id: badge
+            anchors.left: parent.left
+            anchors.leftMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            width: 44
+            height: 44
+            radius: 11
+            color: root.glassFill
+            border.width: 1
+            border.color: root.cardBorder
+
+            Text {
+                anchors.centerIn: parent
+                text: parent.parent.application.length > 0 ? parent.parent.application.charAt(0).toUpperCase() : "?"
+                color: "white"
+                font.family: root.textFont
+                font.pixelSize: 20
+                font.weight: Font.Bold
+            }
+        }
+
+        Column {
+            anchors.left: badge.right
+            anchors.leftMargin: 12
+            anchors.right: timeLabelCard.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+
+            Text {
+                width: parent.width
+                text: parent.parent.application
+                elide: Text.ElideRight
+                color: "white"
+                font.family: root.textFont
+                font.pixelSize: 15
+                font.weight: Font.Bold
+            }
+
+            Text {
+                text: "Notification"
+                color: Qt.rgba(1, 1, 1, 0.85)
+                font.family: root.textFont
+                font.pixelSize: 14
+            }
+        }
+
+        Text {
+            id: timeLabelCard
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.top: parent.top
+            anchors.topMargin: 14
+            text: parent.timeText
+            color: Qt.rgba(1, 1, 1, 0.6)
+            font.family: root.textFont
+            font.pixelSize: 12
+        }
+    }
+
+    Item {
+        id: notificationArea
+        visible: root.pendingNotifications.length > 0
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: clockColumn.bottom
+        anchors.topMargin: 28
+        anchors.bottom: loginColumn.top
+        anchors.bottomMargin: 24
+        width: 420
+        clip: true
+
+        Item {
+            id: collapsedStack
+            visible: !root.notificationsExpanded
+            width: parent.width
+            height: 72 + (root.pendingNotifications.length > 1 ? 48 : 0) + (root.pendingNotifications.length > 2 ? 10 : 0)
+
+            Rectangle {
+                visible: root.pendingNotifications.length > 2
+                x: 32
+                y: 72 + 4
+                width: parent.width - 64
+                height: 54
+                radius: 18
+                color: root.cardFill
+                border.width: 1
+                border.color: root.cardBorder
+                opacity: 0.6
+            }
+
+            Rectangle {
+                visible: root.pendingNotifications.length > 1
+                x: 16
+                y: 72 - 18
+                width: parent.width - 32
+                height: 62
+                radius: 20
+                color: root.cardFill
+                border.width: 1
+                border.color: root.cardBorder
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 12
+                    width: parent.width - 32
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: root.pendingNotifications.length > 1 ? root.remainingSummary() : ""
+                    color: "white"
+                    font.family: root.textFont
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            NotificationCard {
+                application: root.pendingNotifications.length > 0 ? root.pendingNotifications[0].app : ""
+                timeText: root.pendingNotifications.length > 0 ? root.relativeTime(root.pendingNotifications[0].time) : ""
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.pendingNotifications.length > 1
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: root.notificationsExpanded = true
+            }
+        }
+
+        ListView {
+            visible: root.notificationsExpanded
+            anchors.fill: parent
+            spacing: 10
+            model: root.pendingNotifications
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: NotificationCard {
+                required property var modelData
+                application: modelData.app
+                timeText: root.relativeTime(modelData.time)
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.notificationsExpanded = false
+                }
+            }
         }
     }
 

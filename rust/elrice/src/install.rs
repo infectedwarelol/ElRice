@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::json::top_level_field;
 use crate::paths::{self, Paths, read_lines};
-use crate::revert::{CLEANUP_UNIT, SDDM_CONFIG, SESSION_ENTRY, STANDBY_EXTENSION};
+use crate::revert::{CLEANUP_UNIT, PENDING_DIRECTORY, SDDM_CONFIG, SDDM_CONFIG_CONTENTS, SESSION_ENTRY, STANDBY_EXTENSION};
 use crate::runner::Runner;
 
 const EXTENSIONS: [&str; 10] = [
@@ -118,6 +118,13 @@ pub fn run(runner: &Runner, paths: &Paths) -> Result<()> {
     runner.run(Command::new("systemctl").args(["--user", "daemon-reload"]))?;
     runner.run(Command::new("systemctl").args(["--user", "enable", CLEANUP_UNIT]))?;
 
+    runner.step("Pending notification store for the login screen");
+    let user_name = env::var("USER").context("USER is not set")?;
+    runner.run(
+        Command::new("sudo")
+            .args(["install", "-d", "-m", "755", "-o", &user_name, "-g", &user_name, PENDING_DIRECTORY]),
+    )?;
+
     runner.step("Login screen theme (SDDM)");
     if Path::new(SDDM_THEMES_DIRECTORY).is_dir() {
         if runner.prompt_yes("Install the macOS Glass SDDM theme and make it active? [y/N] ")? {
@@ -129,8 +136,8 @@ pub fn run(runner: &Runner, paths: &Paths) -> Result<()> {
             )?;
             runner.run_with_input(
                 Command::new("sudo").args(["tee", SDDM_CONFIG]).stdout(Stdio::null()),
-                b"[Theme]\nCurrent=macos-glass\n",
-                "'[Theme]\\nCurrent=macos-glass\\n'",
+                SDDM_CONFIG_CONTENTS.as_bytes(),
+                SDDM_CONFIG_CONTENTS,
             )?;
         }
     } else {
