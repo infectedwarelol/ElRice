@@ -46,14 +46,25 @@ Rectangle {
         return Math.floor(elapsed / 86400) + "d ago"
     }
 
-    function remainingSummary() {
-        const rest = pendingNotifications.slice(1)
-        const names = []
-        for (const entry of rest) {
-            if (names.indexOf(entry.app) < 0)
-                names.push(entry.app)
+    readonly property int summaryAppLimit: 3
+
+    function remainingApps() {
+        const apps = []
+        const seen = {}
+        for (const entry of pendingNotifications.slice(1)) {
+            if (seen[entry.app])
+                continue
+            seen[entry.app] = true
+            apps.push({ app: entry.app, icon: typeof entry.icon === "string" ? entry.icon : "" })
         }
-        return "+" + rest.length + " from " + names.join(", ")
+        return apps
+    }
+
+    function remainingSummary() {
+        const apps = remainingApps()
+        const names = apps.slice(0, summaryAppLimit).map(entry => entry.app)
+        const overflow = apps.length > summaryAppLimit ? ", ..." : ""
+        return "+" + (pendingNotifications.length - 1) + " from " + names.join(", ") + overflow
     }
 
     Component.onCompleted: loadPendingNotifications()
@@ -288,18 +299,62 @@ Rectangle {
                 border.width: 1
                 border.color: root.cardBorder
 
-                Text {
+                Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 12
-                    width: parent.width - 32
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    text: root.pendingNotifications.length > 1 ? root.remainingSummary() : ""
-                    color: "white"
-                    font.family: root.textFont
-                    font.pixelSize: 13
-                    font.weight: Font.DemiBold
+                    anchors.bottomMargin: 10
+                    spacing: 8
+
+                    Row {
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: -6
+
+                        Repeater {
+                            model: root.pendingNotifications.length > 1 ? root.remainingApps().slice(0, root.summaryAppLimit) : []
+
+                            delegate: Rectangle {
+                                required property var modelData
+                                width: 20
+                                height: 20
+                                radius: 6
+                                color: summaryIcon.status === Image.Ready ? "transparent" : root.glassFill
+                                border.width: summaryIcon.status === Image.Ready ? 0 : 1
+                                border.color: root.cardBorder
+
+                                Image {
+                                    id: summaryIcon
+                                    anchors.fill: parent
+                                    source: modelData.icon.length > 0 ? root.iconDirectory + modelData.icon : ""
+                                    sourceSize.width: 40
+                                    sourceSize.height: 40
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    asynchronous: true
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: summaryIcon.status !== Image.Ready
+                                    text: modelData.app.length > 0 ? modelData.app.charAt(0).toUpperCase() : "?"
+                                    color: "white"
+                                    font.family: root.textFont
+                                    font.pixelSize: 10
+                                    font.weight: Font.Bold
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, 300)
+                        elide: Text.ElideRight
+                        text: root.pendingNotifications.length > 1 ? root.remainingSummary() : ""
+                        color: "white"
+                        font.family: root.textFont
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
                 }
             }
 
