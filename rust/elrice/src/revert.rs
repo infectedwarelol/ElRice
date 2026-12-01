@@ -11,7 +11,6 @@ pub const SDDM_THEME: &str = "/usr/share/sddm/themes/macos-glass";
 pub const SDDM_CONFIG: &str = "/etc/sddm.conf.d/40-macos-glass.conf";
 pub const CLEANUP_UNIT: &str = "gnome-macos-env-cleanup.service";
 pub const PENDING_DIRECTORY: &str = "/var/lib/elrice";
-pub const SDDM_CONFIG_CONTENTS: &str = "[Theme]\nCurrent=macos-glass\n\n[General]\nGreeterEnvironment=QML_XHR_ALLOW_FILE_READ=1\n";
 pub const STANDBY_EXTENSION: &str = "standby-glass@gnome-macos";
 
 pub fn run(runner: &Runner, paths: &Paths) -> Result<()> {

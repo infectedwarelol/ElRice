@@ -8,7 +8,7 @@ use anyhow::{Context, Result, bail};
 
 use crate::json::top_level_field;
 use crate::paths::{self, Paths, read_lines};
-use crate::revert::{CLEANUP_UNIT, PENDING_DIRECTORY, SDDM_CONFIG, SDDM_CONFIG_CONTENTS, SESSION_ENTRY, STANDBY_EXTENSION};
+use crate::revert::{CLEANUP_UNIT, PENDING_DIRECTORY, SDDM_CONFIG, SESSION_ENTRY, STANDBY_EXTENSION};
 use crate::runner::Runner;
 
 const EXTENSIONS: [&str; 10] = [
@@ -48,6 +48,8 @@ const AUR_PACKAGES: [&str; 3] = ["whitesur-gtk-theme", "whitesur-icon-theme", "w
 const HOME_PLACEHOLDER: &[u8] = b"@HOME@";
 const SYSTEM_EXTENSION_DIRECTORY: &str = "/usr/share/gnome-shell/extensions";
 const SDDM_THEMES_DIRECTORY: &str = "/usr/share/sddm/themes";
+const SDDM_CONFIG_SOURCES: [&str; 3] = ["/usr/lib/sddm/sddm.conf.d", "/etc/sddm.conf", "/etc/sddm.conf.d"];
+const SDDM_GREETER_VARIABLES: [&str; 1] = ["QML_XHR_ALLOW_FILE_READ=1"];
 const WALLPAPER_REPOSITORY: &str = "https://github.com/vinceliuice/WhiteSur-wallpapers.git";
 
 pub fn run(runner: &Runner, paths: &Paths) -> Result<()> {
@@ -134,10 +136,11 @@ pub fn run(runner: &Runner, paths: &Paths) -> Result<()> {
                     .arg(root.join("sddm/macos-glass"))
                     .arg(format!("{SDDM_THEMES_DIRECTORY}/")),
             )?;
+            let contents = sddm_config_contents(inherited_greeter_environment().as_deref());
             runner.run_with_input(
                 Command::new("sudo").args(["tee", SDDM_CONFIG]).stdout(Stdio::null()),
-                SDDM_CONFIG_CONTENTS.as_bytes(),
-                SDDM_CONFIG_CONTENTS,
+                contents.as_bytes(),
+                &contents,
             )?;
         }
     } else {
@@ -388,6 +391,58 @@ fn append_line(runner: &Runner, path: &Path, line: &str) -> Result<()> {
         .with_context(|| format!("cannot append to {}", path.display()))
 }
 
+fn inherited_greeter_environment() -> Option<String> {
+    let mut files = Vec::new();
+    for source in SDDM_CONFIG_SOURCES {
+        let path = Path::new(source);
+        if path.is_file() {
+            files.push(path.to_path_buf());
+        } else if let Ok(entries) = fs::read_dir(path) {
+            let mut directory_files: Vec<PathBuf> = entries
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|file| file.extension().is_some_and(|extension| extension == "conf"))
+                .filter(|file| file != Path::new(SDDM_CONFIG))
+                .collect();
+            directory_files.sort();
+            files.extend(directory_files);
+        }
+    }
+    files
+        .iter()
+        .filter_map(|file| fs::read_to_string(file).ok())
+        .filter_map(|text| greeter_environment_in(&text))
+        .next_back()
+}
+
+fn greeter_environment_in(text: &str) -> Option<String> {
+    let mut in_general = false;
+    let mut found = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_general = line == "[General]";
+        } else if in_general && let Some((key, value)) = line.split_once('=') && key.trim() == "GreeterEnvironment" {
+            found = Some(value.trim().to_string());
+        }
+    }
+    found
+}
+
+fn sddm_config_contents(inherited: Option<&str>) -> String {
+    let mut variables: Vec<&str> = inherited
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|variable| !variable.is_empty())
+        .collect();
+    for required in SDDM_GREETER_VARIABLES {
+        let name = required.split_once('=').map_or(required, |(name, _)| name);
+        variables.retain(|variable| variable.split_once('=').map_or(*variable, |(key, _)| key) != name);
+        variables.push(required);
+    }
+    format!("[Theme]\nCurrent=macos-glass\n\n[General]\nGreeterEnvironment={}\n", variables.join(","))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -415,5 +470,21 @@ mod tests {
         assert!(!is_monterey_dark(Path::new("/w/dark-monterey.jpg")));
         assert!(is_image_name("a.png"));
         assert!(!is_image_name("a.JPG"));
+    }
+
+    #[test]
+    fn sddm_config_keeps_inherited_greeter_environment() {
+        let inherited = greeter_environment_in(
+            "[Theme]\nCurrent=x\n[General]\nGreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell,QML_XHR_ALLOW_FILE_READ=0\n",
+        );
+        assert_eq!(
+            sddm_config_contents(inherited.as_deref()),
+            "[Theme]\nCurrent=macos-glass\n\n[General]\nGreeterEnvironment=QT_WAYLAND_SHELL_INTEGRATION=layer-shell,QML_XHR_ALLOW_FILE_READ=1\n"
+        );
+        assert_eq!(greeter_environment_in("[Wayland]\nGreeterEnvironment=A=1\n"), None);
+        assert_eq!(
+            sddm_config_contents(None),
+            "[Theme]\nCurrent=macos-glass\n\n[General]\nGreeterEnvironment=QML_XHR_ALLOW_FILE_READ=1\n"
+        );
     }
 }
