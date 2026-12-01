@@ -305,24 +305,29 @@ Rectangle {
                     spacing: 10
 
                     Row {
+                        id: summaryIcons
+                        readonly property var apps: root.pendingNotifications.length > 1 ? root.remainingApps().slice(0, root.summaryAppLimit) : []
                         anchors.verticalCenter: parent.verticalCenter
-                        spacing: 6
+                        spacing: apps.length > 2 ? -9 : 6
 
                         Repeater {
-                            model: root.pendingNotifications.length > 1 ? root.remainingApps().slice(0, root.summaryAppLimit) : []
+                            model: summaryIcons.apps
 
                             delegate: Rectangle {
                                 required property var modelData
-                                width: 20
-                                height: 20
-                                radius: 6
-                                color: summaryIcon.status === Image.Ready ? "transparent" : root.glassFill
-                                border.width: summaryIcon.status === Image.Ready ? 0 : 1
-                                border.color: root.cardBorder
+                                required property int index
+                                z: summaryIcons.apps.length - index
+                                width: 24
+                                height: 24
+                                radius: 8
+                                color: Qt.rgba(0.08, 0.10, 0.38, 1)
+                                border.width: 2
+                                border.color: Qt.rgba(0.10, 0.12, 0.45, 1)
 
                                 Image {
                                     id: summaryIcon
                                     anchors.fill: parent
+                                    anchors.margins: 2
                                     source: modelData.icon.length > 0 ? root.iconDirectory + modelData.icon : ""
                                     sourceSize.width: 40
                                     sourceSize.height: 40
