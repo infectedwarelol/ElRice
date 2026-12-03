@@ -229,6 +229,13 @@ export default class StandbyGlassExtension extends Extension {
         this._overviewShowingId = Main.overview.connect('showing', () => this._syncOverviewBlur());
         this._screenshotClosedId = Main.screenshotUI?.connect('closed', () => Main.screenshotUI._areaSelector?.resetArea?.()) ?? null;
 
+        this._weatherLoaded = false;
+        this._networkMonitor = Gio.NetworkMonitor.get_default();
+        this._networkChangedId = this._networkMonitor.connect('network-changed', (monitor, available) => {
+            if (available && !this._weatherLoaded)
+                this._refreshWeather();
+        });
+
         this._updateGlass();
         this._refreshWeather();
     }
@@ -269,6 +276,8 @@ export default class StandbyGlassExtension extends Extension {
         this._clockTimeoutId = 0;
         this._clockArea.disconnect(this._clockMappedId);
         GLib.source_remove(this._weatherTimeoutId);
+        this._networkMonitor.disconnect(this._networkChangedId);
+        this._networkMonitor = null;
         Main.layoutManager.disconnect(this._monitorsChangedId);
         this._backgroundSettings.disconnect(this._backgroundChangedId);
         this._interfaceSettings.disconnect(this._colorSchemeChangedId);
@@ -460,6 +469,7 @@ export default class StandbyGlassExtension extends Extension {
         this._conditionIcon.icon_name = weatherIcon(Number(current.weatherCode), isDay);
         this._conditionLabel.text = current.weatherDesc?.[0]?.value?.trim() || 'Unknown';
         this._rangeLabel.text = `H:${formatDegrees(high)} L:${formatDegrees(low)}`;
+        this._weatherLoaded = true;
 
         this._reposition();
     }
